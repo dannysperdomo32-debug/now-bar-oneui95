@@ -91,16 +91,55 @@ object NowBarController {
         _state.update { it.copy(isOverlayRunning = running) }
     }
 
-    fun setNotificationPermissionGranted(granted: Boolean) {
+    /**
+     * Hides the pill down to the minimal 1-tap camera-cutout wake handle.
+     */
+    fun hidePill() {
+        momentJob?.cancel()
         _state.update {
+            it.copy(
+                isPillHidden = true,
+                isExpanded = false,
+                momentEffect = it.momentEffect.copy(active = false)
+            )
+        }
+    }
+
+    /**
+     * Wakes the pill and optionally opens (expands) it immediately in one tap.
+     */
+    fun wakeAndOpenPill(expand: Boolean = true) {
+        _state.update {
+            it.copy(
+                isPillHidden = false,
+                isExpanded = if (it.pillStack.isEmpty()) false else expand
+            )
+        }
+    }
+
+    fun setAutoHideWithoutNotifications(enabled: Boolean) {
+        _state.update { s ->
+            val shouldHide = enabled && s.realNotifications.isEmpty() && !s.momentEffect.active && !s.isExpanded
+            s.copy(
+                autoHideWithoutNotifications = enabled,
+                isPillHidden = if (enabled) shouldHide else false
+            )
+        }
+    }
+
+    fun setNotificationPermissionGranted(granted: Boolean) {
+        _state.update { s ->
             if (!granted) {
-                it.copy(
+                val shouldHide = s.autoHideWithoutNotifications && !s.momentEffect.active
+                s.copy(
                     realNotificationPermissionGranted = false,
                     realNotifications = emptyList(),
-                    currentActivityIndex = clampIndex(it.currentActivityIndex, it.activeList.size)
+                    currentActivityIndex = clampIndex(s.currentActivityIndex, s.activeList.size),
+                    isPillHidden = if (shouldHide) true else s.isPillHidden,
+                    isExpanded = if (shouldHide) false else s.isExpanded
                 )
             } else {
-                it.copy(realNotificationPermissionGranted = true)
+                s.copy(realNotificationPermissionGranted = true)
             }
         }
     }
@@ -109,21 +148,22 @@ object NowBarController {
         _state.update { s ->
             val newList = if (enabled) s.realNotifications else emptyList()
             val newStackSize = s.activeList.size + (if (enabled) newList.size else 0)
+            val shouldHide = s.autoHideWithoutNotifications && newList.isEmpty() && !s.momentEffect.active
             s.copy(
                 realNotificationsEnabled = enabled,
                 realNotifications = newList,
                 currentActivityIndex = clampIndex(s.currentActivityIndex, newStackSize),
-                isExpanded = if (newStackSize == 0) false else s.isExpanded
+                isExpanded = if (newStackSize == 0 || shouldHide) false else s.isExpanded,
+                isPillHidden = if (shouldHide) true else s.isPillHidden
             )
         }
     }
 
     /**
-     * Replaces/updates the in-memory real notification list with deduplication and priority
-     * ordering (media notifications first, then ongoing, then newest).
-     * Never writes any text to disk.
+     * Inserts or updates a real notification in memory (RAM only), focuses it on the pill,
+     * and wakes the pill automatically if it was hidden.
      */
-    fun upsertRealNotification(item: LiveNotificationItem) {
+    fun upsertRealNotification(item: LiveNotificationItem, focusOnWake: Boolean = true) {
         _state.update { s ->
             if (!s.realNotificationsEnabled) return@update s
             val filtered = s.realNotifications.filterNot {
@@ -137,9 +177,16 @@ object NowBarController {
                 )
                 .take(MAX_REAL_NOTIFICATIONS)
             val newStackSize = s.activeList.size + merged.size
+            val newItemPos = merged.indexOfFirst { it.key == item.key || it.fingerprint == item.fingerprint }
+            val targetIdx = if (focusOnWake && newItemPos >= 0) {
+                s.activeList.size + newItemPos
+            } else {
+                clampIndex(s.currentActivityIndex, newStackSize)
+            }
             s.copy(
                 realNotifications = merged,
-                currentActivityIndex = clampIndex(s.currentActivityIndex, newStackSize)
+                currentActivityIndex = clampIndex(targetIdx, newStackSize),
+                isPillHidden = false
             )
         }
     }
@@ -156,9 +203,15 @@ object NowBarController {
                 )
                 .take(MAX_REAL_NOTIFICATIONS)
             val newStackSize = s.activeList.size + deduped.size
+            val shouldHide = s.autoHideWithoutNotifications && deduped.isEmpty() && !s.momentEffect.active && !s.isExpanded
             s.copy(
                 realNotifications = deduped,
-                currentActivityIndex = clampIndex(s.currentActivityIndex, newStackSize)
+                currentActivityIndex = clampIndex(s.currentActivityIndex, newStackSize),
+                isPillHidden = when {
+                    deduped.isNotEmpty() -> false
+                    shouldHide -> true
+                    else -> s.isPillHidden
+                }
             )
         }
     }
@@ -168,37 +221,73 @@ object NowBarController {
             val updated = s.realNotifications.filterNot { it.key == key }
             if (updated.size == s.realNotifications.size) return@update s
             val newStackSize = s.activeList.size + (if (s.realNotificationsEnabled) updated.size else 0)
+            val shouldHide = s.autoHideWithoutNotifications && updated.isEmpty() && !s.momentEffect.active
             s.copy(
                 realNotifications = updated,
                 currentActivityIndex = clampIndex(s.currentActivityIndex, newStackSize),
-                isExpanded = if (newStackSize == 0) false else s.isExpanded
+                isExpanded = if (newStackSize == 0 || shouldHide) false else s.isExpanded,
+                isPillHidden = if (shouldHide) true else s.isPillHidden
             )
         }
     }
 
     fun clearRealNotifications() {
         _state.update { s ->
+            val shouldHide = s.autoHideWithoutNotifications && !s.momentEffect.active
             s.copy(
                 realNotifications = emptyList(),
-                currentActivityIndex = clampIndex(s.currentActivityIndex, s.activeList.size)
+                currentActivityIndex = clampIndex(s.currentActivityIndex, s.activeList.size),
+                isExpanded = if (shouldHide) false else s.isExpanded,
+                isPillHidden = if (shouldHide) true else s.isPillHidden
             )
         }
     }
 
+    /**
+     * Simulates an incoming notification strictly in memory so the user can test
+     * auto-wake from hidden state even before granting Notification Access.
+     */
+    fun simulateIncomingNotification() {
+        val sample = LiveNotificationItem(
+            key = "sim_notif_${System.currentTimeMillis()}",
+            packageName = "com.antigravity.nowbar95.demo",
+            appName = "Mensajes",
+            title = "Laura",
+            text = "Ya llegué, ¿estás listo para salir?",
+            isMedia = false,
+            isOngoing = false,
+            postedAt = System.currentTimeMillis(),
+            contentIntent = null
+        )
+        _state.update { it.copy(realNotificationsEnabled = true) }
+        upsertRealNotification(sample, focusOnWake = true)
+    }
+
     fun toggleExpanded() {
         _state.update {
-            if (it.momentEffect.active) {
-                it.copy(momentEffect = it.momentEffect.copy(active = false))
-            } else if (it.pillStack.isEmpty()) {
-                it
-            } else {
-                it.copy(isExpanded = !it.isExpanded)
+            when {
+                it.isPillHidden -> it.copy(
+                    isPillHidden = false,
+                    isExpanded = it.pillStack.isNotEmpty()
+                )
+                it.momentEffect.active -> it.copy(
+                    momentEffect = it.momentEffect.copy(active = false),
+                    isPillHidden = if (it.autoHideWithoutNotifications && it.realNotifications.isEmpty()) true else it.isPillHidden
+                )
+                it.pillStack.isEmpty() -> it
+                else -> it.copy(isExpanded = !it.isExpanded)
             }
         }
     }
 
     fun setExpanded(expanded: Boolean) {
-        _state.update { it.copy(isExpanded = expanded) }
+        _state.update { s ->
+            val shouldHide = !expanded && s.autoHideWithoutNotifications && s.realNotifications.isEmpty() && !s.momentEffect.active
+            s.copy(
+                isExpanded = expanded,
+                isPillHidden = if (shouldHide) true else if (expanded) false else s.isPillHidden
+            )
+        }
     }
 
     fun nextActivity() {
@@ -220,13 +309,13 @@ object NowBarController {
     fun selectActivity(type: LiveActivityType) {
         _state.update { s ->
             val idx = s.pillStack.indexOfFirst { it is PillStackEntry.Demo && it.type == type }
-            if (idx >= 0) s.copy(currentActivityIndex = idx) else s
+            if (idx >= 0) s.copy(currentActivityIndex = idx, isPillHidden = false) else s
         }
     }
 
     fun selectStackIndex(index: Int) {
         _state.update { s ->
-            s.copy(currentActivityIndex = clampIndex(index, s.pillStack.size))
+            s.copy(currentActivityIndex = clampIndex(index, s.pillStack.size), isPillHidden = false)
         }
     }
 
@@ -303,7 +392,7 @@ object NowBarController {
         }
     }
 
-    // Moment effect simulation
+    // Moment effect simulation (always wakes the pill cleanly)
     fun triggerGoalMoment() {
         momentJob?.cancel()
         val nextCount = _state.value.lastGoalCount + 1
@@ -318,18 +407,31 @@ object NowBarController {
             it.copy(
                 momentEffect = picked,
                 lastGoalCount = nextCount,
-                isExpanded = false
+                isExpanded = false,
+                isPillHidden = false
             )
         }
         momentJob = scope.launch {
             delay(4600L)
-            _state.update { it.copy(momentEffect = it.momentEffect.copy(active = false)) }
+            _state.update { s ->
+                val shouldHide = s.autoHideWithoutNotifications && s.realNotifications.isEmpty() && !s.isExpanded
+                s.copy(
+                    momentEffect = s.momentEffect.copy(active = false),
+                    isPillHidden = if (shouldHide) true else s.isPillHidden
+                )
+            }
         }
     }
 
     fun dismissMomentEffect() {
         momentJob?.cancel()
-        _state.update { it.copy(momentEffect = it.momentEffect.copy(active = false)) }
+        _state.update { s ->
+            val shouldHide = s.autoHideWithoutNotifications && s.realNotifications.isEmpty() && !s.isExpanded
+            s.copy(
+                momentEffect = s.momentEffect.copy(active = false),
+                isPillHidden = if (shouldHide) true else s.isPillHidden
+            )
+        }
     }
 
     private fun clampIndex(index: Int, size: Int): Int {

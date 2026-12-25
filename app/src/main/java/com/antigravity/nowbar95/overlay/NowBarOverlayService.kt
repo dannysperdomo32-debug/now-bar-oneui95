@@ -40,9 +40,19 @@ class NowBarOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_OPEN_PILL -> {
+                NowBarController.init(this)
+                NowBarController.wakeAndOpenPill(expand = true)
+            }
+            ACTION_HIDE_PILL -> {
+                NowBarController.init(this)
+                NowBarController.hidePill()
+            }
         }
 
         if (!Settings.canDrawOverlays(this)) {
@@ -62,10 +72,16 @@ class NowBarOverlayService : Service() {
     }
 
     private fun startForegroundSafely() {
-        val openAppIntent = PendingIntent.getActivity(
+        val openPillIntent = PendingIntent.getService(
             this,
             100,
-            Intent(this, MainActivity::class.java),
+            Intent(this, NowBarOverlayService::class.java).apply { action = ACTION_OPEN_PILL },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val hidePillIntent = PendingIntent.getService(
+            this,
+            102,
+            Intent(this, NowBarOverlayService::class.java).apply { action = ACTION_HIDE_PILL },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val stopIntent = PendingIntent.getService(
@@ -78,8 +94,10 @@ class NowBarOverlayService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, NowBarApp.OVERLAY_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_pill_notif)
             .setContentTitle(getString(R.string.overlay_notif_title))
-            .setContentText(getString(R.string.overlay_notif_text))
-            .setContentIntent(openAppIntent)
+            .setContentText("Toca para abrir o mostrar la píldora • Usa los botones para ocultar")
+            .setContentIntent(openPillIntent)
+            .addAction(0, "Abrir", openPillIntent)
+            .addAction(0, "Ocultar", hidePillIntent)
             .addAction(0, "Detener", stopIntent)
             .setOngoing(true)
             .build()
@@ -159,6 +177,8 @@ class NowBarOverlayService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.antigravity.nowbar95.STOP_OVERLAY"
+        const val ACTION_OPEN_PILL = "com.antigravity.nowbar95.OPEN_PILL"
+        const val ACTION_HIDE_PILL = "com.antigravity.nowbar95.HIDE_PILL"
         private const val NOTIF_ID = 9501
     }
 }

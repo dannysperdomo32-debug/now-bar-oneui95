@@ -13,6 +13,8 @@
 3. **Notificaciones reales opcionales (`NotificationListenerService`):**
    - Captura en tiempo real notificaciones activas y de medios, filtrando resúmenes de grupo y duplicados.
    - Las muestra en la misma pila deslizable de la píldora (con prioridad para medios y notificaciones en curso).
+   - **Auto-ocultar y despertar automáticamente:** cuando activas **"Auto-ocultar sin notificaciones"**, la píldora se reduce a un discreto punto/aro en el recorte de cámara (sin bloquear toques en la pantalla) y se vuelve a activar automáticamente al llegar una notificación real o al simular un gol/notificación.
+   - **Abrir con un toque:** incluso oculta, basta **un toque** en el recorte de cámara superior o en la notificación del servicio (`Abrir` / `Ocultar` / `Detener`) para desplegarla al instante. También incluye el ícono ocultar (`ojo tachado`) en el encabezado expandido.
    - **Solo en memoria (RAM):** nunca guarda texto sensible en disco, `SharedPreferences` ni bases de datos.
    - Incluye interruptor **"Notificaciones reales"**, botón directo a **Acceso a notificaciones** e indicador visual **Activo / Inactivo**.
 4. **Indicadores laterales y deslizamiento horizontal:**

@@ -52,10 +52,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk NowBarOneUI95-debug.apk
-          gh release delete v1.0.0 --cleanup-tag --yes || true
-          gh release create v1.0.0 NowBarOneUI95-debug.apk \
+          gh release delete v1.1.0 --cleanup-tag --yes || true
+          gh release create v1.1.0 NowBarOneUI95-debug.apk \
             --target "${{ github.sha }}" \
-            --title "Now Bar 9.5 (Prototipo One UI) v1.0.0" \
+            --title "Now Bar 9.5 (Prototipo One UI) v1.1.0" \
             --notes "Descarga directa: toca **NowBarOneUI95-debug.apk** aquí abajo en **Assets** para instalar en Android 8.0+ (minSdk 26, targetSdk 35).
 
-          Incluye: píldora superior negra con borde blanco sutil, cronómetro, música, grabadora con ondas animadas, linterna vía CameraManager, Simular gol (Moment effect), overlay opcional y soporte opcional de Notificaciones reales (solo en memoria RAM). Sin permiso de Internet."
+          Novedades v1.1.0:
+          - **Auto-ocultar sin notificaciones** (se reduce a un punto mínimo en el recorte de cámara).
+          - **Se activa automáticamente** al llegar una notificación real o al simular un gol/notificación.
+          - **Abrir con un toque:** toca la cámara superior, la notificación persistente o usa el botón **Ocultar / Abrir**.
+          - Incluye las 4 actividades precargadas, Moment effect, overlay opcional y NotificationListener en memoria RAM (sin permiso de Internet)."

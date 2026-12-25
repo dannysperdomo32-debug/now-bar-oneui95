@@ -197,10 +197,13 @@ fun MainScreen(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = if (stackSize > 1) {
-                                "Desliza la píldora ◄ ► (${safeIndex + 1}/$stackSize) · Toca para expandir"
-                            } else {
-                                "Toca la píldora para expandir controles"
+                            text = when {
+                                state.isPillHidden && !state.momentEffect.active ->
+                                    "Píldora oculta · Toca la cámara superior para abrir"
+                                stackSize > 1 ->
+                                    "Desliza la píldora ◄ ► (${safeIndex + 1}/$stackSize) · Toca para expandir"
+                                else ->
+                                    "Toca la píldora para expandir controles"
                             },
                             color = Color(0xFFCBD5E1),
                             fontSize = 11.sp
@@ -229,6 +232,50 @@ fun MainScreen(
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold
             )
+        }
+
+        // Quick 1-tap Hide/Open + Simulate Notification wake test
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    if (state.isPillHidden) {
+                        NowBarController.wakeAndOpenPill(expand = true)
+                    } else {
+                        NowBarController.hidePill()
+                    }
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+            ) {
+                Text(
+                    text = if (state.isPillHidden) "Abrir píldora" else "Ocultar píldora",
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            OutlinedButton(
+                onClick = { NowBarController.simulateIncomingNotification() },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.6f))
+            ) {
+                Text(
+                    text = "Simular notificación",
+                    color = Color(0xFFC4B5FD),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         // Real Notifications Card (NotificationListenerService)
@@ -337,6 +384,41 @@ fun MainScreen(
                             modifier = Modifier.clickable { NowBarController.clearRealNotifications() }
                         )
                     }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // Auto-hide when there are no real notifications
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = "Auto-ocultar sin notificaciones",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "Se oculta hasta recibir una notificación o tocarla",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = state.autoHideWithoutNotifications,
+                        onCheckedChange = { NowBarController.setAutoHideWithoutNotifications(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF10B981)
+                        )
+                    )
                 }
 
                 Spacer(Modifier.height(10.dp))

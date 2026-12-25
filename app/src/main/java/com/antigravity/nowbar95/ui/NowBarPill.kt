@@ -46,8 +46,8 @@ import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -105,6 +106,44 @@ fun OneUi95NowBarPill(
     val current = state.currentEntry
     val safeIndex = if (stack.isEmpty()) 0 else state.currentActivityIndex.coerceIn(0, stack.lastIndex)
     val hasMultiple = stack.size > 1 && !state.momentEffect.active && !state.isExpanded
+
+    // Hidden mode: tiny 1-tap camera cutout handle so touches elsewhere pass through cleanly
+    if (state.isPillHidden && !state.momentEffect.active) {
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xD9000000))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        NowBarController.wakeAndOpenPill(expand = true)
+                    }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(4.dp)
+                        .background(Color.White.copy(alpha = 0.35f), CircleShape)
+                )
+                SimulatedCameraCutout(size = 16.dp)
+                Box(
+                    Modifier
+                        .size(4.dp)
+                        .background(Color(0xFF10B981).copy(alpha = 0.65f), CircleShape)
+                )
+            }
+        }
+        return
+    }
 
     val cornerRadius by animateDpAsState(
         targetValue = if (state.isExpanded) 28.dp else 999.dp,
@@ -685,16 +724,31 @@ private fun ExpandedNowBarContent(
 
             SimulatedCameraCutout(size = 16.dp)
 
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowUp,
-                contentDescription = "Contraer",
-                tint = Color.White.copy(alpha = 0.72f),
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .clickable { onCollapse() }
-                    .padding(2.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.VisibilityOff,
+                    contentDescription = "Ocultar píldora",
+                    tint = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .clickable { NowBarController.hidePill() }
+                        .padding(4.dp)
+                )
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = "Contraer",
+                    tint = Color.White.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .clickable { onCollapse() }
+                        .padding(2.dp)
+                )
+            }
         }
 
         if (stack.size > 1) {
@@ -843,7 +897,7 @@ private fun ExpandedRealNotification(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Rounded.OpenInNew,
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                             contentDescription = null,
                             tint = Color.Black,
                             modifier = Modifier.size(14.dp)

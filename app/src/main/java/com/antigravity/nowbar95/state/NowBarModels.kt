@@ -76,6 +76,8 @@ data class NowBarUiState(
 
     val currentActivityIndex: Int = 0,
     val isExpanded: Boolean = false,
+    val isPillHidden: Boolean = false,
+    val autoHideWithoutNotifications: Boolean = false,
     val isOverlayRunning: Boolean = false,
 
     // Cronómetro
