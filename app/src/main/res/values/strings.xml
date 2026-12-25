@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Now Bar 9.5</string>
+    <string name="overlay_channel_name">Overlay Now Bar 9.5</string>
+    <string name="overlay_channel_desc">Mantiene visible el prototipo flotante de la píldora cuando el usuario lo activa.</string>
+    <string name="overlay_notif_title">Now Bar 9.5 (Prototipo)</string>
+    <string name="overlay_notif_text">Píldora flotante activa en la parte superior • Toca para abrir</string>
+    <string name="notif_listener_label">Now Bar 9.5 — Notificaciones reales (solo en memoria)</string>
+</resources>
