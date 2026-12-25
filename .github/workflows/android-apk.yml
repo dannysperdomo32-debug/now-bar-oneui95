@@ -11,7 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -42,3 +42,17 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk NowBarOneUI95-debug.apk
+          gh release delete v1.0.0 --cleanup-tag --yes || true
+          gh release create v1.0.0 NowBarOneUI95-debug.apk \
+            --target "${{ github.sha }}" \
+            --title "Now Bar 9.5 (Prototipo One UI) v1.0.0" \
+            --notes "Descarga directa: toca **NowBarOneUI95-debug.apk** aquí abajo en **Assets** para instalar en Android 8.0+ (minSdk 26, targetSdk 35).
+
+          Incluye: píldora superior negra con borde blanco sutil, cronómetro, música, grabadora con ondas animadas, linterna vía CameraManager, Simular gol (Moment effect), overlay opcional y soporte opcional de Notificaciones reales (solo en memoria RAM). Sin permiso de Internet."
